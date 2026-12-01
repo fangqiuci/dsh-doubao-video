@@ -116,6 +116,22 @@ t('shot_check 通过', chk.ok === true, String(chk.text).slice(0, 100))
 const p0 = String(chk.promptText || chk.text || '')
 t('提示词含视线/旁观约束', /不要直视镜头|第三方旁观/.test(p0), p0.slice(-160))
 
+console.log('── ⑦.5 接缝体检（SSIM 必须真的出分）──')
+{
+  const { seamReport } = await import('../lib/seam.mjs')
+  const ff = spawnSync('ffmpeg', ['-y','-loglevel','error','-f','lavfi','-i','testsrc=s=320x240:r=24:d=6','-c:v','libx264','-pix_fmt','yuv420p', join(HOME,'seam-a.mp4')], { windowsHide: true })
+  spawnSync('ffmpeg', ['-y','-loglevel','error','-f','lavfi','-i','testsrc2=s=320x240:r=24:d=6','-c:v','libx264','-pix_fmt','yuv420p', join(HOME,'seam-b.mp4')], { windowsHide: true })
+  const sr = seamReport([join(HOME,'seam-a.mp4'), join(HOME,'seam-b.mp4')])
+  t('seam 能出 SSIM（不是 null）', sr.ok === true && sr.seams?.[0]?.ssim != null, JSON.stringify(sr.seams?.[0] || {}))
+  t('seam 给出判定', ['good','loose','bad'].includes(sr.seams?.[0]?.verdict), String(sr.seams?.[0]?.verdict))
+}
+console.log('── ⑧ 交付中心 ──')
+const dlv = await call('doubao_delivery', { project: 'p17', transport: 'local' })
+t('delivery 不崩（statSync 已导入）', dlv.ok === true, String(dlv.text).slice(0, 80))
+t('delivery 给出文件清单', /交付清单/.test(String(dlv.text)), '')
+const dlv2 = await call('doubao_delivery', { project: 'p17', transport: 'bridge' })
+t('bridge 通道给 qq_send_video 指引', /qq_send_video/.test(String(dlv2.text)), '')
+
 console.log(`\n结果：${pass} 通过 / ${fail} 失败`)
 rmSync(HOME, { recursive: true, force: true })
 process.exit(fail ? 1 : 0)

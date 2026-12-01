@@ -342,17 +342,53 @@ $env:DOUBAO_PROVIDER = 'mock'
 
 ---
 
-## 接入 QQ（大肥鱼在群里用）
+## 接入 QQ（分两条路，别混着走）
 
-想在 QQ 群里让大肥鱼（或别的 agent）调用本插件的工具，**必须先在 qq-bridge 的白名单里加前缀**：
+> **2026-11-21 起：旧桥（qq-bridge）停止对新用户开放**（法律原因）。
+> 老用户可继续用桥；新用户走**腾讯官方机器人插件**。
+
+### 老用户：走桥（qq-bridge）
 
 ```
 <qq-bridge>/plugins/qq-agent-presets/qq-tool-restrict.mjs
 → SAFE_PREFIXES 里要有 'doubao_'
 ```
 
-**不加的现象**：工具在 schema 里能看到，但一调用就被 guard 拒 —— **和"插件没装"一模一样**，最难排查。
+**不加的现象**：工具在 schema 里能看到，但一调用就被拦 —— 和"插件没装"一模一样，最难排查。
 改完要重启 qq-bridge。
+
+桥还提供两个能力（不在插件里，是桥的 MCP 工具）：
+
+- `qq_save_attachment` —— 用户发来的音频/文件落到本机，拿到路径
+- `qq_send_video` —— 把成片当视频消息发回去
+
+### 新用户：走腾讯官方机器人插件
+
+插件本身**不依赖任何通道**：它只做生产，文件怎么进来、视频怎么出去，由通道决定。
+
+官方 bot 只要做到两件事就够：
+
+1. **能收文件**：用户发来的音频落到本机（或给可直接下载的 URL）
+2. **能发视频**：或退一步 —— 成片在本机，用户自己取
+
+> 官方 API 的收/发文件能力还在确认。**在此之前，新用户完全不经过 QQ 也能跑完整条链**：
+
+**BGM 三种来源**
+
+```
+① 本机已有文件（最稳）：doubao_bgm(action="add", name="雨夜", file="D:\\music\\rain.mp3")
+② 直链：              doubao_bgm(action="add", name="雨夜", url="https://example.com/rain.mp3")
+③ 桥用户：QQ 发音频 → qq_save_attachment → 再走 ①
+```
+
+**成片交付**
+
+`doubao_concat` / `doubao_asr_subtitle` 的返回里带**绝对路径**，直接在那个路径取文件即可：
+
+```
+<状态目录>\clips\<项目名>-EP1-1080x1920.mp4
+```
+
 
 ---
 
